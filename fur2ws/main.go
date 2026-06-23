@@ -23,7 +23,6 @@ import (
 
 const MAGIC_BYTE          = 0xba
 
-const NOTE_ON             = 0x00
 const NOTE_OFF            = 0x01
 const INSTRUMENT_CHANGE   = 0x02
 const VOLUME_CHANGE       = 0x03
@@ -53,7 +52,11 @@ const SET_SPEED_1         = 0x1a
 const SET_SPEED_2         = 0x1b
 const ORDER_NEXT          = 0x1c
 const NOTE_DELAY          = 0x1d
-const END_LINE            = 0x80
+
+const END_LINE            = 0x40
+const NOTE_ON			  = 0x80
+
+const SKIP_MAX            = 0x3f
 
 const STATE_FLAG_PROCESS_NEW_LINE = 0x01
 const STATE_FLAG_LOOP = 0x02
@@ -243,6 +246,28 @@ func resample(sample furnace2go.Sample, note_number uint8) (outsample furnace2go
     outsample.Length = uint32(len(outsample.Data))
 
 	return outsample
+}
+
+func add_pattern_waits(skip int16, pattern []uint8) (int16, []uint8) {
+
+	if skip > 0 {
+
+		skip = skip - 1
+
+		// write out wait times
+		for skip >= 0 {
+			if (skip >= SKIP_MAX) {
+				pattern = append(pattern, END_LINE | SKIP_MAX)
+			} else {
+				pattern = append(pattern, END_LINE | uint8(skip))
+			}
+			skip = skip - SKIP_MAX
+		}
+	}
+
+	skip = 0
+
+	return skip, pattern
 }
 
 func main() {
@@ -714,7 +739,10 @@ func main() {
 		var current_inst uint8 =  0xff
 		var current_vol uint8 = 0xff
 
-		pattern_bin := []uint8{}
+		// accumulate line wait times
+		var skip int16 = 0
+
+		pattern_bin := []uint8{}		
 
 		// go through every line
 		for _, line := range pattern.Lines {
@@ -727,8 +755,22 @@ func main() {
 				// ensure the instrument exists so we don't load
 				// other data as an instrument
 				if uint16(current_inst) < song.InstrumentCount {
+
+					// add outstanding pattern wait commands
+					skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
+
 					pattern_bin = append(pattern_bin, INSTRUMENT_CHANGE)
 					pattern_bin = append(pattern_bin, current_inst)
+				}
+			}
+
+			if len(line.Effects) > 0 {
+				if len(line.Effects) > 1 || line.Effects[0].Effect != 0xec {
+
+					// add outstanding pattern wait commands if there are effects
+					// (except those which are just a note cut)
+					skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
+
 				}
 			}
 
@@ -914,6 +956,9 @@ func main() {
 
 				// volume has changed
 				if volume != current_vol {
+					
+					// add outstanding pattern wait commands
+					skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
 
 					pattern_bin = append(pattern_bin, VOLUME_CHANGE)
 					pattern_bin = append(pattern_bin, volume)
@@ -927,6 +972,9 @@ func main() {
 
 			// note on
 			} else if (line.Note >= 0 && line.Note < 12) {
+
+				// add outstanding pattern wait commands
+				skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
 
 				// sample instrument?
 				if (pattern.Channel == 1) && (current_inst != 0xff) && ((song.Instruments[current_inst].Sample.Sample & 0xff) != 0xff) {
@@ -993,23 +1041,20 @@ func main() {
 				} else {
 
 					// add note-on
-					pattern_bin = append(pattern_bin, NOTE_ON)
-					pattern_bin = append(pattern_bin, uint8(int8(line.Note) + (line.Octave * 12)) & 0x7f)
+					pattern_bin = append(pattern_bin, NOTE_ON | (uint8(int8(line.Note) + (line.Octave * 12)) & 0x7f))
 				}
 
 			// note off
 			} else if (line.Note == 100 || line.Note == 101) {
 
-				
+				// add outstanding pattern wait commands
+				skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
+
 				// sample channel & instrument?
 				if (pattern.Channel == 1) && (current_inst != 0xff) && ((song.Instruments[current_inst].Sample.Sample & 0xff) != 0xff) {
-
 					pattern_bin = append(pattern_bin, SAMPLE_NOTE_OFF)
-
 				} else {
-
 					pattern_bin = append(pattern_bin, NOTE_OFF)
-				
 				}
 			}
 
@@ -1031,41 +1076,19 @@ func main() {
 				}
 			}
 			
-			// end line marker
-			last_i := len(pattern_bin) - 1
-
-			// if skip value > 0, skip value should be -1
-			// as this line will count as one of the skips
-			skip := line.Skip
-
-			if skip > 0 {
-				skip--
-			}
-
-			// check if the last byte in pattern_bin is an end line wait
-			// if so we can merge the wait times
-			if (last_i >= 0) && ((pattern_bin[last_i] & END_LINE) == END_LINE) {
-				pattern_bin[last_i] = pattern_bin[last_i] + 1 + skip
-			} else {
-				pattern_bin = append(pattern_bin, END_LINE | skip)
-			}
-			
-			line_count += uint16(skip) + 1
+			line_count += uint16(line.Skip)
+			skip += int16(line.Skip)
 		}
+
+		// add outstanding pattern wait commands
+		skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
 		
 		// wait commands for any remaining lines
 		if line_count < song.PatternLength {
-		
-			// if this pattern is empty add a new wait count
-			if len(pattern_bin) == 0 {
-				pattern_bin = append(pattern_bin, END_LINE | uint8(song.PatternLength - line_count - 1))
-				
-			// otherwise add this wait count to the last wait count
-			} else {
-			
-				last_i := len(pattern_bin) - 1
-				pattern_bin[last_i] = pattern_bin[last_i] + uint8(song.PatternLength - line_count)
-			}
+
+			skip += int16(song.PatternLength - line_count)
+			skip, pattern_bin = add_pattern_waits(skip, pattern_bin)
+
 		}
 		
 		outfile.WriteString(fmt.Sprintf(song_prefix + "_pattern_%v_%v:\n", pattern.Channel, pattern.Index))

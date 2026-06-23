@@ -47,8 +47,12 @@ sound_update_new_line:
         # load a word as many commands use two bytes
         mov ax, es:[bx]
 
-        # is it a wait command?
+        # is it a note-on command?
         test al, 0x80
+        jnz sunl_note_on
+
+        # is it a wait command?
+        test al, 0x40
         jz sunl_not_wait_command
 
             # it is a wait
@@ -56,8 +60,8 @@ sound_update_new_line:
             # move on command pointer
             inc bx
 
-            # lower 7 bits is the number of lines to wait
-            and al, 0x7f
+            # lower 6 bits is the number of lines to wait
+            and al, 0x3f
             mov [si + CHANNEL_WAIT], al
             jmp sunl_done
 

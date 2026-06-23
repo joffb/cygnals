@@ -732,7 +732,7 @@ func Convert(filename string) (song Song) {
 				break
 			}
 			
-			line := Line{ Note: 0xff, Octave: -1, Instrument: 0xff, Volume: 0xff, Skip:0}
+			line := Line{ Note: 0xff, Octave: -1, Instrument: 0xff, Volume: 0xff, Skip:1}
 			
 			// if bit 7 is set, then read bit 0-6 as "skip N+2 rows".
 			if ((read_byte & 0x80) != 0) {

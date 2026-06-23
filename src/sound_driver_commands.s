@@ -10,6 +10,7 @@
 .intel_syntax noprefix
 
 .global sunl_commands
+.global sunl_note_on
 
 #ifdef __IA16_CMODEL_IS_FAR_TEXT
 .section .fartext.sound_driver, "ax"
@@ -74,7 +75,7 @@ sunl_do_nothing:
 sunl_note_on:
 
     # move on command pointer
-    add bx, 2
+    inc bx
 
     test byte ptr [si + CHANNEL_FLAGS], CHAN_FLAG_MUTED
     jnz sunlno_muted
@@ -113,7 +114,7 @@ sunl_note_on:
     sunlno_muted:
 
     # get midi note in al
-    mov al, ah
+    and al, 0x7f
 
     # multiply midi note by 32 to make it an index into the note table
     xor ah, ah
@@ -121,9 +122,8 @@ sunl_note_on:
 
     # is slide portamento on?
     mov cl, [si + CHANNEL_FLAGS]
-    and cl, CHAN_FLAG_SLIDE_PORTA
     cmp cl, CHAN_FLAG_SLIDE_PORTA
-    jz sunlno_has_slide_porta
+    jnc sunlno_has_slide_porta
 
         # slide portamento is off
 
