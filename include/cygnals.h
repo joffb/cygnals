@@ -115,7 +115,7 @@ void cygnals_set_wavetable_ram_address(unsigned char *address);
 
 #ifdef __ASSEMBLER__
 
-	#define SLIDE_UP_MAX 0xd00
+	#define SLIDE_UP_MAX 0x7f00
 
 	#define CHAN_FLAG_MUTED 0x1
 	#define CHAN_FLAG_NOTE_ON 0x2

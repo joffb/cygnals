@@ -20,7 +20,7 @@
 sound_update_slide:
 
     # get slide type
-    mov al, [si + CHANNEL_FLAGS]
+    mov al, cl
     and al, CHAN_FLAG_SLIDE_PORTA
     rol al
     rol al
@@ -35,6 +35,7 @@ sound_update_slide:
         # add slide amount to frequency
         mov al, [si + CHANNEL_ARP_VIB_POS]
         xor ah, ah
+        shl ax, 3
         add bx, ax
 
         # have we slid too far?
@@ -60,6 +61,7 @@ sound_update_slide:
         # subtract slide amount from frequency
         mov al, [si + CHANNEL_ARP_VIB_POS]
         xor ah, ah
+        shl ax, 3
         sub bx, ax
 
         # have we slid too far?
@@ -85,9 +87,10 @@ sound_update_slide:
         jc sus_slide_porta_target_below
 
             # target is above
-            # subtract slide amount from frequency
+            # add slide amount to frequency
             mov dl, [si + CHANNEL_ARP_VIB_POS]
             xor dh, dh
+            shl dx, 3
             add bx, dx
 
             # have we slid too far?
@@ -97,6 +100,7 @@ sound_update_slide:
             # update pitch
             # return freq in bx
             mov [si + CHANNEL_FREQ], bx
+
             ret
 
         sus_slide_porta_target_below:
@@ -105,6 +109,7 @@ sound_update_slide:
             # subtract slide amount from frequency
             mov dl, [si + CHANNEL_ARP_VIB_POS]
             xor dh, dh
+            shl dx, 3
             sub bx, dx
 
             # have we slid too far?
@@ -114,6 +119,7 @@ sound_update_slide:
             # update pitch
             # return freq in bx
             mov [si + CHANNEL_FREQ], bx
+
             ret
 
         sus_slide_porta_target_reached:

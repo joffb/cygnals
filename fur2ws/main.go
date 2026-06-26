@@ -122,7 +122,7 @@ func write_macros(outfile *os.File, macros []furnace2go.Macro, song_prefix strin
 		outfile.WriteString(song_prefix + "_" + macro_prefix + "_macro_" + fmt.Sprint(i) + ":\n")
 		outfile.WriteString("\t.byte " + fmt.Sprint(macro_length) + " # length\n")
 		outfile.WriteString("\t.byte " + fmt.Sprint(macro_loop) + " # loop\n")
-		outfile.WriteString("\t.byte " + fmt.Sprint(macro.Data[macro.Length - 1].(uint8)) + " # last\n")
+		outfile.WriteString("\t.byte " + fmt.Sprint(macro.Data[macro.Length - 1].(any)) + " # last\n")
 		outfile.WriteString("\t.byte 0xff # pad\n")
 		outfile.WriteString("\t.word " + song_prefix + "_" + macro_prefix + "_macro_data_" + fmt.Sprint(i) + " - " + song_prefix + " # ptr\n")
 
@@ -614,13 +614,6 @@ func main() {
 					_, typecode_found := macro_type_lookup[macro.Code]
 				
 					if typecode_found {
-					
-                        // value needs to be divided by 4 to scale properly with pitch tables
-						if macro.Code == MACRO_TYPE_PITCH {
-							for k := 0; k < int(macro.Length); k++ {
-								inst.Macros[j].Data[k] = uint8(inst.Macros[j].Data[k].(int8) / 4)
-							}
-						}
 					
 						macro_flags |= macro_type_lookup[macro.Code]
 						ex_macro_idx = uint8(len(ex_macros))

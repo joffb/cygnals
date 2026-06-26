@@ -113,12 +113,10 @@ sunl_note_on:
 
     sunlno_muted:
 
-    # get midi note in al
+    # get midi note in ah and 0 in al
     and al, 0x7f
-
-    # multiply midi note by 32 to make it an index into the note table
     xor ah, ah
-    shl ax, 5
+    xchg al, ah
 
     # is slide portamento on?
     mov cl, [si + CHANNEL_FLAGS]

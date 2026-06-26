@@ -54,7 +54,7 @@ var asm_defines = [
     ],
     */
     [
-        { name: "SLIDE_UP_MAX", value: 3328 },
+        { name: "SLIDE_UP_MAX", value: 0x7f00 },
     ],
     [
         { name: "CHAN_FLAG_MUTED", value: 0x01 },

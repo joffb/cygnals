@@ -17,6 +17,7 @@
 .section .text.sound_driver, "ax"
 #endif
 
+# bx - current pitch
 sound_update_arpeggio:
 
 	# load CHANNEL_ARPEGGIO_POS into al and CHANNEL_ARPEGGIO into ah
@@ -38,8 +39,7 @@ sound_update_arpeggio:
 	or al, al
 	jnz arp_update_not_zero
 
-		# arp_pos == 0, return 0
-		xor ah, ah
+		# arp_pos == 0, do nothing
 		ret
 
 	arp_update_not_zero:
@@ -47,20 +47,16 @@ sound_update_arpeggio:
 	jnz arp_update_not_one
 
 		# arp_pos == 1
-		# return upper nibble shifted so it's effectively * 32
-		mov al, ah
-		and al, 0xf0
-		xor ah, ah
-		shl ax, 1
-
+		and ah, 0xf0
+		shr ah, 4
+		add bh, ah
+		
 		ret
 
 	arp_update_not_one:
 
 		# arp_pos == 2
-		# return lower nibble shifted so it's effectively * 32
 		and ah, 0xf
-		xor al, al
-		shr ax, 3
+		add bh, ah
 
 		ret

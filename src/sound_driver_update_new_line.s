@@ -47,13 +47,32 @@ sound_update_new_line:
         # load a word as many commands use two bytes
         mov ax, es:[bx]
 
-        # is it a note-on command?
-        test al, 0x80
-        jnz sunl_note_on
+        # test top two bits
+        test al, 0xc0 
 
-        # is it a wait command?
-        test al, 0x40
-        jz sunl_not_wait_command
+        # sign (bit 7) is set means a note-on
+        js sunl_note_on
+
+        # at this point, non-zero means bit 6 was set so it's a wait
+        jnz sunl_wait_command
+
+            # preserve command pointer
+            push bx
+
+            # get address of command to jump to
+            mov bl, al
+            xor bh, bh
+            add bx, bx
+            add bx, offset sunl_commands
+            mov dx, cs:[bx]
+
+            # restore command pointer
+            pop bx
+
+            # jump to command
+            jmp dx
+
+        sunl_wait_command:
 
             # it is a wait
 
@@ -63,25 +82,6 @@ sound_update_new_line:
             # lower 6 bits is the number of lines to wait
             and al, 0x3f
             mov [si + CHANNEL_WAIT], al
-            jmp sunl_done
-
-        sunl_not_wait_command:
-
-            # preserve command pointer
-            push bx
-
-            # get address of command to jump to
-            add al, al
-            mov bx, offset sunl_commands
-            add bl, al
-            adc bh, 0
-            mov dx, cs:[bx]
-
-            # restore command pointer
-            pop bx
-
-            # jump to command
-            jmp dx
 
         sunl_done:
 

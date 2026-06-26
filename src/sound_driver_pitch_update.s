@@ -30,6 +30,7 @@ sound_update_channel_pitch:
     jz suc_no_slide
 
         call sound_update_slide
+
         jmp suc_skip_arp_vibrato
 
     suc_no_slide:
@@ -42,7 +43,6 @@ sound_update_channel_pitch:
         jz suc_no_vibrato
 
             call sound_update_vibrato
-            add bx, ax
 
         suc_no_vibrato:
 
@@ -51,7 +51,6 @@ sound_update_channel_pitch:
         jz suc_no_arpeggio
 
             call sound_update_arpeggio
-            add bx, ax
 
     suc_no_arpeggio:
     suc_skip_arp_vibrato:
@@ -66,7 +65,11 @@ sound_update_channel_pitch:
         # sign extend al into ah
         cbw
 
-        # add to running total
+        # add pitch amount twice as
+        # +/- 128 is a semitone in furnace
+        # +/- 256 is a semitone in cygnals
+        # so we need to double the value
+        add bx, ax
         add bx, ax
 
     suc_no_pitch_ex_macro:
@@ -84,47 +87,58 @@ sound_update_channel_pitch:
 
             # isolate lower bits
             and al, 0x7f
-            xor ah, ah
 
-            # shift so it's * 32
-            shl ax, 5
-
-            # replace pitch
-            mov bx, ax
+            # put the value into bx as the upper byte
+            mov bh, al
+            xor bl, bl
 
             jmp suc_arp_macro_done
 
         suc_arp_macro_relative:
 
-            # this is a 7 bit signed number
-            # shift up by 1
+            # this is a 7 bit signed number, extend it into an 8 bit one
             shl al, 1
-
-            # sign extend al into ah
-            cbw
-
-            # shift again so it's * 32
-            shl ax, 4
+            sar al, 1
 
             # add to running total
-            add bx, ax
+            add bh, al
 
     suc_arp_macro_done:
     suc_no_arp_macro:
 
-    # get pitch
-    shl bx, 1
-    add bx, offset sound_note_table
-    mov bx, cs:[bx]
+    # get address of note value for the whole note from the note table
+    # by multiplying the note number by 3 and adding the table's address
+    mov al, bh
+    mov ah, 3
+    mul ah
+    add ax, offset sound_note_table_whole
 
-    # get port number for pitch for this channel
+    # address into bx
+    # whole note in ah
+    # note fraction in al
+    xchg ax, bx
+
+    # multiply note fraction by
+    # precomputed difference between this note (n)
+    # and the next higher note (n+1)
+    # ax = ((note[n+1] - note[n]) * fraction)
+    mul byte ptr cs:[bx+2]
+
+    # ax = ((note[n+1] - note[n]) * fraction) >> 8
+    mov al, ah
+    xor ah, ah
+
+    # add fraction to note[n] value
+    # ax = note[n] + (((note[n+1] - note[n]) * fraction) >> 8) 
+    add ax, cs:[bx]
+
+    # get port number for pitch for this channel into dx
     mov dl, [si + CHANNEL_NUMBER]
-    add dl ,dl
+    add dl, dl
     add dl, WS_SOUND_FREQ_CH1_PORT
     xor dh, dh
 
     # update pitch
-    mov ax, bx
     out dx, ax
 
     ret
