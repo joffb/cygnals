@@ -230,10 +230,17 @@ sound_sample_note_on:
     # set note-on
     or byte ptr [si + CHANNEL_FLAGS], CHAN_FLAG_NOTE_ON
 
-    # running in colour mode?
+    # colour model?
     in al, WS_SYSTEM_CTRL_PORT
     test al, WS_SYSTEM_CTRL_MODEL_COLOR
+    jz ssno_mono_mode
+
+    # colour mode?
+    in al, WS_SYSTEM_CTRL_COLOR_PORT
+    test al, WS_SYSTEM_CTRL_COLOR_FEAT_COLOR
     jnz ssno_colour_mode
+
+    ssno_mono_mode:
 
         # mono mode, using interrupts
         push bx
@@ -473,10 +480,17 @@ sound_sample_note_off:
     # clear note-on
     and byte ptr [si + CHANNEL_FLAGS], ~CHAN_FLAG_NOTE_ON
 
-    # running in colour mode?
+    # colour model?
     in al, WS_SYSTEM_CTRL_PORT
     test al, WS_SYSTEM_CTRL_MODEL_COLOR
+    jz ssnoff_mono_mode
+
+    # colour mode?
+    in al, WS_SYSTEM_CTRL_COLOR_PORT
+    test al, WS_SYSTEM_CTRL_COLOR_FEAT_COLOR
     jnz ssnoff_colour_mode
+
+    ssnoff_mono_mode:
 
         # mono mode
 

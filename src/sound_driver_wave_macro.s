@@ -29,6 +29,10 @@ sound_wavetable_change:
     test byte ptr [si + CHANNEL_FLAGS], CHAN_FLAG_MUTED
     jnz swc_muted
 
+	# don't change wavetable if the wave number is 0xff
+	cmp al, 0xff
+	jz swc_wave_0xff
+
 	push bp
 	push si
 
@@ -67,6 +71,7 @@ sound_wavetable_change:
 	pop bp
 
 	swc_muted:
+	swc_wave_0xff:
     ret
 
 

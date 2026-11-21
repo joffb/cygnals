@@ -47,11 +47,30 @@ void main(void) {
     // set the location of wavetable ram
     cygnals_set_wavetable_ram_address((unsigned char ws_iram *) &wave_ram);
 
-	// mono gfx, set black color
-	outportw(WS_SCR_PAL_0_PORT, WS_DISPLAY_MONO_PALETTE(1, 7, 3, 0));
-	outportb(WS_SCR_BASE_PORT, WS_SCR_BASE_ADDR1(screen_1) | WS_SCR_BASE_ADDR2(screen_2));
+	if (ws_system_get_mode() == WS_MODE_COLOR_4BPP)
+	{
+		// colour gfx
+		// load palette
+		ws_gdma_copy(WS_SCREEN_COLOR_MEM(0), &gfx_text_palette, 32);
 
-	wsx_lzsa2_decompress(WS_TILE_MEM(160), gfx_text_mono_tiles);
+		// load text tiles
+		wsx_lzsa2_decompress(WS_TILE_4BPP_MEM(160), gfx_text_tiles);
+	}
+	else
+	{
+		// mono gfx
+		// set palette
+		outportw(WS_SCR_PAL_0_PORT, WS_DISPLAY_MONO_PALETTE(1, 7, 3, 0));
+
+		// initialize display LUT
+		ws_display_set_shade_lut(WS_DISPLAY_SHADE_LUT(0, 2, 4, 6, 12, 13, 14, 15));
+
+		// load text tiles
+		wsx_lzsa2_decompress(WS_TILE_MEM(160), gfx_text_mono_tiles);
+	}
+
+	// set screen tilemap addresses
+	outportb(WS_SCR_BASE_PORT, WS_SCR_BASE_ADDR1(screen_1) | WS_SCR_BASE_ADDR2(screen_2));
 
 	// reset scroll registers to 0
 	outportb(WS_SCR1_SCRL_X_PORT, 0);
@@ -62,12 +81,9 @@ void main(void) {
 	// enable just screen_1
 	outportw(WS_DISPLAY_CTRL_PORT, WS_DISPLAY_CTRL_SCR1_ENABLE);
 
-	// initialize display LUT
-	// colors 7,6,5,4 used by baize
-	// colors 7,3,1,0 used by UI
-	ws_display_set_shade_lut(WS_DISPLAY_SHADE_LUT(0, 2, 4, 6, 12, 13, 14, 15));
-
+	// play song
 	cygnals_play(ptr, &song_state, song_channels);
+
 	//cygnals_disable_looping();
 	
 	// acknowledge interrupt
@@ -78,8 +94,6 @@ void main(void) {
 
 	// enable wonderswan vblank interrupt
 	ws_int_enable(WS_INT_ENABLE_VBLANK);
-
-
 
 	// enable cpu interrupts
 	ia16_enable_irq();
@@ -121,7 +135,15 @@ void main(void) {
 			cygnals_set_master_volume(&song_state, song_state.master_volume - 4);
 		}
 
-		
+		if (keypad_pushed & WS_KEY_X2)
+		{
+			cygnals_mute_channels(&song_state, 0x0f);
+		}
+		else if (keypad_pushed & WS_KEY_X4)
+		{
+			cygnals_unmute_all(&song_state);
+		}
+
 		if (keypad_pushed & WS_KEY_A)
 		{
 			if (song_state.flags & 0x8)
